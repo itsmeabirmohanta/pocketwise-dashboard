@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, LayoutGrid, Plus, RotateCcw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, LayoutGrid, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/AppShell";
 import { DEFAULT_WIDGETS, WIDGETS, type WidgetCtx, type WidgetId } from "@/components/dashboard/widgets";
 import { useWidgetLayout } from "@/components/dashboard/layout";
 import { useAuth } from "@/lib/auth";
-import { lastMonths, monthLabel, shiftMonth, useFinance } from "@/lib/finance-store";
+import { lastMonths, monthLabel, shiftMonth, transactionsToCsv, useFinance } from "@/lib/finance-store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
-  const { transactions, month: currentMonth, monthlyBudget, goals, setMonthlyBudget } = useFinance();
+  const { transactions, month: currentMonth, monthlyBudget, categoryBudgets, goals, recurring, setMonthlyBudget } = useFinance();
   const { user } = useAuth();
   const [month, setMonth] = useState(currentMonth);
   const [visible, setVisible] = useWidgetLayout(user?.email ?? "guest");
@@ -52,10 +52,12 @@ function Dashboard() {
       prevTxs: transactions.filter((t) => t.date.startsWith(prev)),
       allTxs: transactions,
       monthlyBudget,
+      categoryBudgets,
       goals,
+      recurring,
       onEditBudget: () => { setBudgetDraft(String(monthlyBudget)); setBudgetOpen(true); },
     };
-  }, [transactions, month, monthlyBudget, goals]);
+  }, [transactions, month, monthlyBudget, categoryBudgets, goals, recurring]);
 
   const shown = WIDGETS.filter((w) => visible.includes(w.id));
   const hidden = WIDGETS.filter((w) => !visible.includes(w.id));
@@ -63,11 +65,21 @@ function Dashboard() {
   const toggle = (id: WidgetId, on: boolean) => setVisible(on ? [...visible, id] : visible.filter((x) => x !== id));
   const idx = months.indexOf(month);
 
+  function exportMonth() {
+    const blob = new Blob([transactionsToCsv(ctx.txs)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ledgerly-${month}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="pb-10">
       <PageHeader title={`${greeting}, ${user?.name ?? ""}`} subtitle="Here is how your money is moving" />
 
-      <div className="px-5 md:px-8 space-y-4">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5" role="group" aria-label="Month filter">
             <Button variant="outline" size="icon" className="size-9" aria-label="Previous month" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1] ?? month)}><ChevronLeft className="size-4" /></Button>
@@ -78,6 +90,7 @@ function Dashboard() {
             <Button variant="outline" size="icon" className="size-9" aria-label="Next month" disabled={idx === -1 || idx >= months.length - 1} onClick={() => setMonth(months[idx + 1] ?? month)}><ChevronRight className="size-4" /></Button>
           </div>
           <div className="flex gap-2">
+            <Button variant="outline" onClick={exportMonth} disabled={ctx.txs.length === 0} aria-label="Export month as CSV"><Download className="size-4" /> <span className="hidden lg:inline">Export</span></Button>
             <Button variant="outline" onClick={() => setManageOpen(true)}><LayoutGrid className="size-4" /> <span className="hidden sm:inline">Manage Widgets</span><span className="sm:hidden">Manage</span></Button>
             <Button onClick={() => setAddOpen(true)}><Plus className="size-4" /> <span className="hidden sm:inline">Add New Widget</span><span className="sm:hidden">Add</span></Button>
           </div>

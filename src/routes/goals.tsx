@@ -35,7 +35,7 @@ function GoalsPage() {
   return (
     <div className="pb-10">
       <PageHeader title="Goals" subtitle="Save for what matters and automate the regulars" />
-      <div className="px-5 md:px-8 space-y-8">
+      <div className="space-y-8">
         <section aria-labelledby="goals-h">
           <div className="flex items-center justify-between mb-3">
             <h2 id="goals-h" className="font-semibold text-xl flex items-center gap-2"><Target className="size-5" /> Savings goals</h2>

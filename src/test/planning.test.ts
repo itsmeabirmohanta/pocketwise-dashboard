@@ -106,3 +106,57 @@ describe("dashboard helpers", () => {
     expect(sanitizeLayout([])).toEqual([]);
   });
 });
+
+import { avgDailySpend, dailySpending, largestExpense } from "@/lib/finance-store";
+import { upcomingRecurring } from "@/lib/planning";
+
+describe("dashboard metrics", () => {
+  const ex = (id: string, amount: number, date: string, type: "income" | "expense" = "expense"): Transaction => ({ id, type, amount, category: "Food", date, description: id });
+
+  it("avgDailySpend divides by days elapsed in the current month and the full length otherwise", () => {
+    expect(avgDailySpend(300, "2026-05", day("2026-05-10"))).toBe(30);
+    expect(avgDailySpend(310, "2026-04", day("2026-05-10"))).toBe(10.33);
+  });
+
+  it("largestExpense ignores income and returns null when there are no expenses", () => {
+    expect(largestExpense([ex("a", 10, "2026-05-01"), ex("b", 90, "2026-05-02"), ex("c", 999, "2026-05-03", "income")])?.id).toBe("b");
+    expect(largestExpense([ex("c", 5, "2026-05-03", "income")])).toBeNull();
+  });
+
+  it("dailySpending has an entry per day and sums same-day expenses", () => {
+    const out = dailySpending([ex("a", 10, "2026-02-03"), ex("b", 5.5, "2026-02-03"), ex("c", 7, "2026-02-28")], "2026-02");
+    expect(out).toHaveLength(28);
+    expect(out[2]).toEqual({ day: 3, total: 15.5 });
+    expect(out[27]).toEqual({ day: 28, total: 7 });
+  });
+
+  it("upcomingRecurring lists strictly future dates, rolls past days to next month, skips paused", () => {
+    const rule = (id: string, d: number, active = true) => ({ id, type: "expense" as const, amount: 1, category: "Bills", description: id, day: d, active });
+    const out = upcomingRecurring([rule("later", 20), rule("today", 10), rule("past", 2), rule("paused", 12, false)], day("2026-05-10"));
+    expect(out.map((u) => [u.rule.id, u.date, u.daysUntil])).toEqual([
+      ["later", "2026-05-20", 10],
+      ["past", "2026-06-02", 23],
+      ["today", "2026-06-10", 31],
+    ]);
+  });
+});
+
+import { nextTransactionsSearch, parseTransactionsSearch } from "@/lib/transactions-search";
+
+describe("transactions URL search", () => {
+  it("keeps a plain link plain: no defaults are added", () => {
+    expect(parseTransactionsSearch({})).toEqual({});
+    expect(parseTransactionsSearch({ q: "", type: "all", category: "all" })).toEqual({});
+  });
+
+  it("keeps only meaningful filters and ignores junk values", () => {
+    expect(parseTransactionsSearch({ q: "food", type: "expense", category: "Food" })).toEqual({ q: "food", type: "expense", category: "Food" });
+    expect(parseTransactionsSearch({ type: "bogus", q: 5, category: 7 })).toEqual({});
+  });
+
+  it("drops a filter when it returns to its default", () => {
+    expect(nextTransactionsSearch({ type: "income", category: "Salary" }, { type: "all" })).toEqual({ category: "Salary" });
+    expect(nextTransactionsSearch({ q: "x" }, { q: "" })).toEqual({});
+    expect(nextTransactionsSearch({}, { category: "Food" })).toEqual({ category: "Food" });
+  });
+});

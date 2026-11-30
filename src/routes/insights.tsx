@@ -47,7 +47,7 @@ function InsightsPage() {
   return (
     <div className="pb-10">
       <PageHeader title="AI Insights" subtitle="Patterns, warnings and ways to save" />
-      <div className="px-5 md:px-8 grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-5 xl:grid-cols-3">
         <Stat label="Latest week vs previous" value={`${change >= 0 ? "+" : ""}${change.toFixed(0)}%`}
           icon={change >= 0 ? TrendingUp : TrendingDown} tone={change >= 0 ? "text-expense" : "text-income"} />
         <Stat label="Projected month spend" value={fmt(projected)} icon={TrendingUp}
@@ -55,7 +55,7 @@ function InsightsPage() {
         <Stat label="Top category" value={cats[0]?.category ?? "—"} icon={Sparkles} tone="text-foreground"
           note={cats[0] ? `${fmt(cats[0].total)} · ${Math.round((cats[0].total / totalSpent) * 100)}% of spending` : ""} />
 
-        <section className="lg:col-span-2 rounded-2xl bg-card shadow-card p-6">
+        <section className="xl:col-span-2 rounded-2xl bg-card shadow-card p-6">
           <h2 className="font-semibold text-xl">Spending trend</h2>
           <p className="text-sm text-muted-foreground">Expenses by week this month</p>
           <ChartContainer config={chartConfig} className="mt-4 h-64 w-full">
@@ -81,7 +81,7 @@ function InsightsPage() {
           </ul>
         </section>
 
-        <section className="lg:col-span-3 rounded-2xl bg-card shadow-card p-6">
+        <section className="xl:col-span-3 rounded-2xl bg-card shadow-card p-6">
           <h2 className="font-semibold text-xl flex items-center gap-2"><TrendingUp className="size-5 text-chart-2" /> Spending forecast</h2>
           {!forecast ? <p className="text-muted-foreground mt-3">Not enough history yet. Forecasts appear after a full month of expenses.</p> : (
             <div className="mt-3 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -103,7 +103,7 @@ function InsightsPage() {
           )}
         </section>
 
-        <section className="lg:col-span-3 rounded-2xl bg-card shadow-card p-6">
+        <section className="xl:col-span-3 rounded-2xl bg-card shadow-card p-6">
           <h2 className="font-semibold text-xl flex items-center gap-2"><AlertTriangle className="size-5 text-expense" /> Unusual activity</h2>
           {anomalies.length === 0 ? <p className="text-muted-foreground mt-3">Nothing unusual this month.</p> : (
             <ul className="mt-4 grid gap-3 md:grid-cols-2">
@@ -117,7 +117,7 @@ function InsightsPage() {
           )}
         </section>
 
-        <section className="lg:col-span-3 rounded-2xl ai-card text-white p-6">
+        <section className="xl:col-span-3 rounded-2xl ai-card text-white p-6">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
             <div className="min-w-0">
               <h2 className="font-semibold text-2xl flex items-center gap-2"><Sparkles className="size-5" /> Actionable suggestions</h2>

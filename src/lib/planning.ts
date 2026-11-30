@@ -84,6 +84,27 @@ export function dueRecurring(
   return { transactions, keys };
 }
 
+export type Upcoming = { rule: RecurringRule; date: string; daysUntil: number };
+
+const dueOn = (y: number, m: number, day: number) => new Date(y, m, Math.min(Math.max(1, day), new Date(y, m + 1, 0).getDate()));
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * Active rules that will next post strictly after today, soonest first. A rule whose day is
+ * today or earlier this month has already posted, so its next date is next month.
+ */
+export function upcomingRecurring(rules: RecurringRule[], today: Date = new Date(), limit = 5): Upcoming[] {
+  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const out: Upcoming[] = [];
+  for (const rule of rules) {
+    if (!rule.active) continue;
+    let due = dueOn(t0.getFullYear(), t0.getMonth(), rule.day);
+    if (due <= t0) due = dueOn(t0.getFullYear(), t0.getMonth() + 1, rule.day);
+    out.push({ rule, date: isoDay(due), daysUntil: Math.round((due.getTime() - t0.getTime()) / 86400000) });
+  }
+  return out.sort((a, b) => a.daysUntil - b.daysUntil).slice(0, limit);
+}
+
 /* ---------- Currency ---------- */
 
 export const CURRENCIES = ["USD", "EUR", "GBP", "INR", "JPY", "AUD", "CAD"] as const;

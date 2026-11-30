@@ -17,18 +17,12 @@ import {
   EXPENSE_CATEGORIES, INCOME_CATEGORIES, filterTransactions, fmt, summarize, useFinance,
   type Transaction, type TxType,
 } from "@/lib/finance-store";
+import { nextTransactionsSearch, parseTransactionsSearch } from "@/lib/transactions-search";
 
 type Search = { q: string; type: "all" | TxType; category: string };
 
 export const Route = createFileRoute("/transactions")({
-  validateSearch: (s: Record<string, unknown>): Partial<Search> => {
-    const type = s["type"];
-    return {
-      q: typeof s["q"] === "string" ? s["q"] : "",
-      type: type === "income" || type === "expense" ? type : "all",
-      category: typeof s["category"] === "string" ? s["category"] : "all",
-    };
-  },
+  validateSearch: parseTransactionsSearch,
   head: () => ({
     meta: [
       { title: "Transactions — Ledgerly" },
@@ -53,13 +47,13 @@ function TransactionsPage() {
   const [toDelete, setToDelete] = useState<Transaction | null>(null);
   const list = filterTransactions(transactions, search);
   const totals = summarize(list);
-  const set = (patch: Partial<Search>) => navigate({ to: ".", search: (prev) => ({ ...prev, ...patch }), replace: true });
+  const set = (patch: Partial<Search>) => navigate({ to: ".", search: (prev) => nextTransactionsSearch(prev, patch), replace: true });
 
   return (
     <div className="pb-10">
       <PageHeader title="Transactions" subtitle={`${list.length} shown · ${fmt(totals.income)} in · ${fmt(totals.expenses)} out`}
         action={<Button onClick={() => setQuickAddOpen(true)} className="hidden md:inline-flex"><Plus className="size-4" /> Add</Button>} />
-      <div className="px-5 md:px-8 space-y-4">
+      <div className="space-y-4">
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px_180px]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />

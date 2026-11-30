@@ -4,7 +4,7 @@ import {
   Link,
   Navigate,
   createRootRouteWithContext,
-  useLocation,
+  useMatch,
   useRouter,
   HeadContent,
   Scripts,
@@ -82,7 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Ledgerly — AI Expense Manager" },
       { name: "description", content: "Track your money, understand your spending, improve your savings with AI." },
       { property: "og:title", content: "Ledgerly — AI Expense Manager" },
@@ -123,13 +123,12 @@ function RootShell({ children }: { children: ReactNode }) {
 /** Sends signed-out visitors to /welcome and signed-in users past it. */
 function Gate() {
   const { status, user } = useAuth();
-  const { pathname } = useLocation();
-  const onWelcome = pathname === "/welcome";
+  const onWelcome = !!useMatch({ from: "/welcome", shouldThrow: false });
 
   if (status === "loading") {
     return (
       <div className="grid min-h-screen place-items-center" role="status" aria-busy="true" aria-label="Loading">
-        <span className="grid size-12 animate-pulse place-items-center rounded-xl bg-gradient-to-br from-chart-1 to-purple text-lg font-bold text-white">L</span>
+        <span className="grid size-12 animate-pulse place-items-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">L</span>
       </div>
     );
   }

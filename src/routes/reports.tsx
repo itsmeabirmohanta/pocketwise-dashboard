@@ -109,18 +109,18 @@ function Page() {
       />
 
       {noData ? (
-        <div className="mx-5 md:mx-8 rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+        <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
           No transactions in this period yet. Add some with the + button.
         </div>
       ) : (
-        <div className="px-5 md:px-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <Stat icon={Wallet} label="Income" value={fmt(income)} tone="text-income" />
           <Stat icon={TrendingDown} label="Expenses" value={fmt(expenses)} tone="text-expense"
             note={range === "monthly" && spendChange !== null ? `${spendChange >= 0 ? "+" : ""}${spendChange.toFixed(0)}% vs last month` : `${fmt(avgSpend)} / month avg`} />
           <Stat icon={PiggyBank} label="Saved" value={fmt(saved)} tone={saved >= 0 ? "text-income" : "text-expense"} note={`${rate}% savings rate`} />
           <Stat icon={TrendingUp} label="Biggest category" value={cats[0]?.category ?? "—"} tone="text-foreground" note={cats[0] ? fmt(topSpend) : ""} />
 
-          <section className="sm:col-span-2 lg:col-span-4 rounded-2xl bg-card shadow-card p-6">
+          <section className="sm:col-span-2 xl:col-span-4 rounded-2xl bg-card shadow-card p-6">
             <h2 className="font-semibold text-xl">Income vs expenses</h2>
             <p className="text-sm text-muted-foreground">{periodLabel}, by month</p>
             <ChartContainer config={flowConfig} className="mt-4 h-72 w-full">
@@ -171,7 +171,7 @@ function Page() {
           </section>
 
           {range === "yearly" && (
-            <p className="sm:col-span-2 lg:col-span-4 text-xs text-muted-foreground">
+            <p className="sm:col-span-2 xl:col-span-4 text-xs text-muted-foreground">
               Months after {monthLabel(month, { month: "long" })} have no data yet, so they show as zero.
             </p>
           )}

@@ -43,7 +43,7 @@ function BudgetsPage() {
     <div className="pb-10">
       <PageHeader title="Budgets" subtitle={`${fmt(totalSpent)} of ${fmt(totalLimit)} across ${rows.length} categories`}
         action={unbudgeted.length > 0 && <Button onClick={() => setEditing({ category: unbudgeted[0] ?? "", isNew: true })}><Plus className="size-4" /> Add budget</Button>} />
-      <div className="px-5 md:px-8 space-y-5">
+      <div className="space-y-5">
         <section className="rounded-2xl bg-card shadow-card p-6">
           <h2 className="font-semibold text-xl flex items-center gap-2">
             {alerts.length ? <AlertTriangle className="size-5 text-expense" /> : <CircleCheck className="size-5 text-income" />} Budget alerts

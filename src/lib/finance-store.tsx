@@ -289,6 +289,31 @@ export function dailyBalance(txs: Transaction[]): { day: number; balance: number
   });
 }
 
+export const daysInMonth = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  return new Date(y, m, 0).getDate();
+};
+
+/** Average expense per day: through today for the current month, over the whole month otherwise. */
+export function avgDailySpend(expenses: number, ym: string, today: Date = new Date()): number {
+  const days = ym === monthKey(today) ? today.getDate() : daysInMonth(ym);
+  return days > 0 ? r2(expenses / days) : 0;
+}
+
+/** The single biggest expense, or null when there are none. */
+export function largestExpense(txs: Transaction[]): Transaction | null {
+  let top: Transaction | null = null;
+  for (const t of txs) if (t.type === "expense" && (!top || t.amount > top.amount)) top = t;
+  return top;
+}
+
+/** Expense total for every day of the month (zeros included), for transactions in that month. */
+export function dailySpending(txs: Transaction[], ym: string): { day: number; total: number }[] {
+  const totals = new Array<number>(daysInMonth(ym) + 1).fill(0);
+  for (const t of txs) if (t.type === "expense") totals[Number(t.date.slice(8, 10))]! += t.amount;
+  return Array.from({ length: daysInMonth(ym) }, (_, i) => ({ day: i + 1, total: r2(totals[i + 1] ?? 0) }));
+}
+
 export type TxFilters = { q: string; type: "all" | TxType; category: string };
 
 export function filterTransactions(txs: Transaction[], f: TxFilters) {

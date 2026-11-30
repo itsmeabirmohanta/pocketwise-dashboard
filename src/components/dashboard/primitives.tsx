@@ -65,21 +65,15 @@ export function Delta({ value, kind = "money", suffix = "vs last month" }: { val
   );
 }
 
-/** Semi-circular progress gauge. `value` is 0-100; the arc is blue to cyan on a dark track. */
+/** Semi-circular progress gauge. `value` is 0-100; the arc is solid blue on a dark track. */
 export function Gauge({ value, label, caption }: { value: number; label: string; caption: string }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
     <div className="relative mx-auto w-full max-w-[220px]" role="img" aria-label={`${label}: ${Math.round(pct)}%`}>
       <svg viewBox="0 0 140 80" className="w-full overflow-visible">
-        <defs>
-          <linearGradient id="gauge-fill" x1="0" x2="1">
-            <stop offset="0%" stopColor="var(--chart-3)" />
-            <stop offset="100%" stopColor="var(--chart-2)" />
-          </linearGradient>
-        </defs>
         <path d="M 10 70 A 60 60 0 0 1 130 70" pathLength={100} fill="none" stroke="var(--secondary)" strokeWidth="10" strokeLinecap="round" />
         {pct > 0 && (
-          <path d="M 10 70 A 60 60 0 0 1 130 70" pathLength={100} fill="none" stroke="url(#gauge-fill)" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${pct} 100`} />
+          <path d="M 10 70 A 60 60 0 0 1 130 70" pathLength={100} fill="none" stroke="var(--chart-1)" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${pct} 100`} />
         )}
       </svg>
       <div className="absolute inset-x-0 bottom-0 text-center">

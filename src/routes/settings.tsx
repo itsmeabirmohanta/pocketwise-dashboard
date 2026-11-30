@@ -28,7 +28,7 @@ function SettingsPage() {
   return (
     <div className="pb-10">
       <PageHeader title="Settings" subtitle="Profile, currency and your data" />
-      <div className="px-5 md:px-8 max-w-2xl space-y-5">
+      <div className="max-w-2xl space-y-5">
         <section className="rounded-2xl bg-card shadow-card p-6">
           <h2 className="font-semibold text-xl">Profile</h2>
           <p className="mt-2 font-medium">{user?.name}</p>

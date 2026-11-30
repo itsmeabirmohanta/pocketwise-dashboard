@@ -1,13 +1,14 @@
 import { useState, type ComponentType } from "react";
 import { Link } from "@tanstack/react-router";
-import { Area, AreaChart } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis } from "recharts";
 import { ArrowUpRight, ChevronRight, Sparkles } from "lucide-react";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import {
-  categoryTotals, dailyBalance, detectAnomalies, fmt, forecastNextMonth, monthLabel, percentChange,
-  savingsRate, shiftMonth, summarize, topAlert, type Transaction,
+  avgDailySpend, budgetStatus, categoryTotals, dailyBalance, dailySpending, detectAnomalies, fmt, fmtWhole,
+  forecastNextMonth, largestExpense, lastMonths, monthLabel, monthlySeries, percentChange, savingsRate,
+  shiftMonth, summarize, topAlert, type Transaction,
 } from "@/lib/finance-store";
-import { goalProgress, type Goal } from "@/lib/planning";
+import { goalProgress, upcomingRecurring, type Goal, type RecurringRule } from "@/lib/planning";
 import { cn } from "@/lib/utils";
 import { Delta, EmptyNote, ExpandButton, Gauge, IconTile, WidgetCard } from "./primitives";
 
@@ -18,7 +19,9 @@ export type WidgetCtx = {
   prevTxs: Transaction[];
   allTxs: Transaction[];
   monthlyBudget: number;
+  categoryBudgets: Record<string, number>;
   goals: Goal[];
+  recurring: RecurringRule[];
   onEditBudget: () => void;
 };
 export type WidgetProps = { ctx: WidgetCtx; onExpand?: (() => void) | undefined; expanded?: boolean };
@@ -101,14 +104,8 @@ export function BalanceWidget({ ctx, onExpand, expanded }: WidgetProps) {
       {ctx.txs.length === 0 ? <EmptyNote>No activity in this month.</EmptyNote> : (
         <ChartContainer config={balanceConfig} className={cn("mt-3 w-full", expanded ? "h-56" : "h-20")}>
           <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id="balance-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-balance)" stopOpacity={0.45} />
-                <stop offset="100%" stopColor="var(--color-balance)" stopOpacity={0} />
-              </linearGradient>
-            </defs>
             <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => `Day ${p?.[0]?.payload?.day ?? ""}`} />} />
-            <Area dataKey="balance" type="monotone" stroke="var(--color-balance)" strokeWidth={2} fill="url(#balance-fill)" isAnimationActive={false} />
+            <Area dataKey="balance" type="monotone" stroke="var(--color-balance)" strokeWidth={2} fill="var(--color-balance)" fillOpacity={0.14} isAnimationActive={false} />
           </AreaChart>
         </ChartContainer>
       )}
@@ -207,7 +204,7 @@ export function SpendingWidget({ ctx, onExpand, expanded }: WidgetProps) {
                   <span className="tabular-nums text-muted-foreground">{fmt(c.total)}</span>
                 </div>
                 <div className="mt-1 h-1.5 rounded-full bg-secondary">
-                  <div className="h-1.5 rounded-full bg-gradient-to-r from-chart-3 to-chart-1" style={{ width: `${Math.max(3, (c.total / expenses) * 100)}%` }} />
+                  <div className="h-1.5 rounded-full bg-chart-1" style={{ width: `${Math.max(3, (c.total / expenses) * 100)}%` }} />
                 </div>
               </div>
             </li>
@@ -290,18 +287,202 @@ export function ForecastWidget({ ctx, onExpand }: WidgetProps) {
   );
 }
 
+/* ---------- Key metrics ---------- */
+
+export function MetricsWidget({ ctx, onExpand }: WidgetProps) {
+  const { income, expenses } = summarize(ctx.txs);
+  const big = largestExpense(ctx.txs);
+  const left = ctx.monthlyBudget - expenses;
+  const rate = savingsRate(income, expenses);
+  const items: { label: string; value: string; note: string; tone?: string | undefined }[] = [
+    { label: "Savings rate", value: income > 0 ? `${rate}%` : "—", note: income > 0 ? `${fmt(income - expenses)} kept` : "No income yet", tone: income > 0 && rate < 0 ? "text-expense" : undefined },
+    { label: "Average daily spend", value: fmt(avgDailySpend(expenses, ctx.month)), note: "per day this month" },
+    { label: "Largest expense", value: big ? fmt(big.amount) : "—", note: big ? big.description : "No expenses yet" },
+    { label: "Budget left", value: fmt(Math.max(0, left)), note: left < 0 ? `${fmt(-left)} over budget` : `of ${fmt(ctx.monthlyBudget)}`, tone: left < 0 ? "text-expense" : undefined },
+  ];
+  return (
+    <WidgetCard title="Key metrics" onExpand={onExpand}>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4 md:gap-x-0 md:divide-x">
+        {items.map((m) => (
+          <div key={m.label} className="min-w-0 md:px-6 md:first:pl-0 md:last:pr-0">
+            <dt className="text-xs text-muted-foreground">{m.label}</dt>
+            <dd className={cn("mt-1 text-2xl font-semibold tracking-tight tabular-nums", m.tone)}>{m.value}</dd>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{m.note}</p>
+          </div>
+        ))}
+      </dl>
+    </WidgetCard>
+  );
+}
+
+/* ---------- Cash flow (last 6 months) ---------- */
+
+const flowConfig = {
+  income: { label: "Income", color: "var(--chart-4)" },
+  expenses: { label: "Expenses", color: "var(--chart-1)" },
+} satisfies ChartConfig;
+
+export function CashFlowWidget({ ctx, onExpand, expanded }: WidgetProps) {
+  const data = monthlySeries(ctx.allTxs, lastMonths(ctx.month, 6));
+  const empty = data.every((d) => d.income === 0 && d.expenses === 0);
+  return (
+    <WidgetCard title="Cash flow, last 6 months" onExpand={onExpand}>
+      {empty ? <EmptyNote>No activity in the last 6 months.</EmptyNote> : (
+        <>
+          <ChartContainer config={flowConfig} className={cn("w-full", expanded ? "h-72" : "h-48")}>
+            <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} />
+              <ChartTooltip content={<ChartTooltipContent formatter={(v, name) => <span>{flowConfig[name as keyof typeof flowConfig]?.label ?? name}: {fmtWhole(Number(v))}</span>} />} />
+              <Bar dataKey="income" fill="var(--color-income)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+            </BarChart>
+          </ChartContainer>
+          <ul className="mt-3 flex gap-4 text-xs text-muted-foreground">
+            <li className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-4" /> Income</li>
+            <li className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-chart-1" /> Expenses</li>
+          </ul>
+        </>
+      )}
+    </WidgetCard>
+  );
+}
+
+/* ---------- Budget health (per-category limits) ---------- */
+
+const statusBar = { ok: "bg-chart-1", warning: "bg-chart-5", over: "bg-expense" } as const;
+
+export function BudgetHealthWidget({ ctx, onExpand, expanded }: WidgetProps) {
+  const spent = Object.fromEntries(categoryTotals(ctx.txs).map((c) => [c.category, c.total]));
+  const rows = Object.entries(ctx.categoryBudgets)
+    .map(([category, limit]) => ({ category, limit, spent: spent[category] ?? 0 }))
+    .map((r) => ({ ...r, status: budgetStatus(r.spent, r.limit), pct: r.spent / r.limit }))
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, expanded ? 12 : 5);
+  const flagged = rows.filter((r) => r.status !== "ok").length;
+  return (
+    <WidgetCard title="Budget health" onExpand={onExpand}>
+      {rows.length === 0 ? (
+        <EmptyNote>No category budgets yet. <Link to="/budgets" className="text-chart-2 underline">Set some</Link></EmptyNote>
+      ) : (
+        <>
+          <p className="mb-3 text-xs text-muted-foreground">{flagged === 0 ? "Every category is within its limit." : `${flagged} categor${flagged === 1 ? "y needs" : "ies need"} attention.`}</p>
+          <ul className="space-y-3">
+            {rows.map((r) => (
+              <li key={r.category}>
+                <div className="flex items-baseline justify-between gap-2 text-[13px]">
+                  <span className="truncate">{r.category}</span>
+                  <span className={cn("tabular-nums", r.status === "over" ? "text-expense" : "text-muted-foreground")}>{fmt(r.spent)} / {fmt(r.limit)}</span>
+                </div>
+                <div className="mt-1 h-1.5 rounded-full bg-secondary" role="progressbar" aria-label={`${r.category} budget used`} aria-valuenow={Math.round(Math.min(100, r.pct * 100))} aria-valuemin={0} aria-valuemax={100}>
+                  <div className={cn("h-1.5 rounded-full", statusBar[r.status])} style={{ width: `${Math.min(100, r.pct * 100)}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <Link to="/budgets" className="mt-auto pt-4 text-[12px] font-medium text-chart-2 hover:underline">Manage budgets</Link>
+    </WidgetCard>
+  );
+}
+
+/* ---------- Upcoming recurring ---------- */
+
+export function UpcomingWidget({ ctx, onExpand, expanded }: WidgetProps) {
+  const items = upcomingRecurring(ctx.recurring, new Date(), expanded ? 12 : 5);
+  return (
+    <WidgetCard title="Upcoming" onExpand={onExpand}>
+      {items.length === 0 ? (
+        <EmptyNote>No recurring items. <Link to="/goals" className="text-chart-2 underline">Add one</Link></EmptyNote>
+      ) : (
+        <ul className="divide-y">
+          {items.map(({ rule, date, daysUntil }) => (
+            <li key={rule.id} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{rule.description}</p>
+                <p className="text-xs text-muted-foreground">{daysUntil === 1 ? "Tomorrow" : `In ${daysUntil} days`} · {shortDate(date)}</p>
+              </div>
+              <span className={cn("tabular-nums", rule.type === "income" && "text-income")}>{rule.type === "income" ? "+" : "−"}{fmt(rule.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </WidgetCard>
+  );
+}
+
+/* ---------- Top expenses ---------- */
+
+export function TopExpensesWidget({ ctx, onExpand, expanded }: WidgetProps) {
+  const rows = ctx.txs.filter((t) => t.type === "expense").sort((a, b) => b.amount - a.amount).slice(0, expanded ? 15 : 5);
+  return (
+    <WidgetCard title="Top expenses" onExpand={onExpand}>
+      {rows.length === 0 ? <EmptyNote>No expenses this month.</EmptyNote> : (
+        <ol className="divide-y">
+          {rows.map((t, i) => (
+            <li key={t.id} className="flex items-center gap-3 py-2.5 text-[13px]">
+              <span className="w-4 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{t.description}</p>
+                <p className="text-xs text-muted-foreground">{t.category} · {shortDate(t.date)}</p>
+              </div>
+              <span className="tabular-nums">{fmt(t.amount)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </WidgetCard>
+  );
+}
+
+/* ---------- Daily spending ---------- */
+
+const dailyConfig = { total: { label: "Spent", color: "var(--chart-1)" } } satisfies ChartConfig;
+
+export function DailySpendingWidget({ ctx, onExpand, expanded }: WidgetProps) {
+  const data = dailySpending(ctx.txs, ctx.month);
+  const peak = data.reduce((m, d) => (d.total > m.total ? d : m), data[0] ?? { day: 1, total: 0 });
+  return (
+    <WidgetCard title="Daily spending" onExpand={onExpand}>
+      {peak.total === 0 ? <EmptyNote>No expenses this month.</EmptyNote> : (
+        <>
+          <p className="mb-3 text-xs text-muted-foreground">Highest day: {shortDate(`${ctx.month}-${String(peak.day).padStart(2, "0")}`)} at {fmt(peak.total)}</p>
+          <ChartContainer config={dailyConfig} className={cn("w-full", expanded ? "h-64" : "h-36")}>
+            <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+              <XAxis dataKey="day" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
+              <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => `Day ${p?.[0]?.payload?.day ?? ""}`} />} />
+              <Bar dataKey="total" fill="var(--color-total)" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+            </BarChart>
+          </ChartContainer>
+        </>
+      )}
+    </WidgetCard>
+  );
+}
+
 /* ---------- Registry ---------- */
 
-export type WidgetId = "ai" | "balance" | "earnings" | "transactions" | "spending" | "budget" | "goals" | "forecast";
+export type WidgetId =
+  | "ai" | "balance" | "earnings" | "metrics" | "transactions" | "spending" | "cashflow" | "budgetHealth"
+  | "upcoming" | "topExpenses" | "daily" | "budget" | "goals" | "forecast";
+
+const THIRD = "md:col-span-6 xl:col-span-4";
 
 export const WIDGETS: { id: WidgetId; title: string; description: string; span: string; Component: ComponentType<WidgetProps>; byDefault: boolean }[] = [
-  { id: "ai", title: "AI Insights", description: "Short, rule-based insights about this month.", span: "md:col-span-6 lg:col-span-4", Component: AiInsightsWidget, byDefault: true },
-  { id: "balance", title: "Balance Overview", description: "Net balance, change and a daily curve.", span: "md:col-span-6 lg:col-span-4", Component: BalanceWidget, byDefault: true },
-  { id: "earnings", title: "Earnings", description: "Income and how much of it you kept.", span: "md:col-span-12 lg:col-span-4", Component: EarningsWidget, byDefault: true },
-  { id: "transactions", title: "Transactions", description: "Your latest income and expenses.", span: "md:col-span-12 lg:col-span-8", Component: TransactionsWidget, byDefault: true },
-  { id: "spending", title: "Spending", description: "Total spend and top categories.", span: "md:col-span-12 lg:col-span-4", Component: SpendingWidget, byDefault: true },
-  { id: "budget", title: "Monthly Budget", description: "Progress against your overall monthly budget.", span: "md:col-span-6 lg:col-span-4", Component: BudgetWidget, byDefault: false },
-  { id: "goals", title: "Savings Goals", description: "Progress on your savings goals.", span: "md:col-span-6 lg:col-span-4", Component: GoalsWidget, byDefault: false },
-  { id: "forecast", title: "Next Month Forecast", description: "Predicted spending from recent months.", span: "md:col-span-6 lg:col-span-4", Component: ForecastWidget, byDefault: false },
+  { id: "ai", title: "AI Insights", description: "Short, rule-based insights about this month.", span: THIRD, Component: AiInsightsWidget, byDefault: true },
+  { id: "balance", title: "Balance Overview", description: "Net balance, change and a daily curve.", span: THIRD, Component: BalanceWidget, byDefault: true },
+  { id: "earnings", title: "Earnings", description: "Income and how much of it you kept.", span: "md:col-span-12 xl:col-span-4", Component: EarningsWidget, byDefault: true },
+  { id: "metrics", title: "Key metrics", description: "Savings rate, daily average, largest expense and budget left.", span: "md:col-span-12", Component: MetricsWidget, byDefault: true },
+  { id: "transactions", title: "Transactions", description: "Your latest income and expenses.", span: "md:col-span-12 xl:col-span-8", Component: TransactionsWidget, byDefault: true },
+  { id: "spending", title: "Spending", description: "Total spend and top categories.", span: "md:col-span-12 xl:col-span-4", Component: SpendingWidget, byDefault: true },
+  { id: "cashflow", title: "Cash flow", description: "Income against expenses for the last 6 months.", span: "md:col-span-12 xl:col-span-8", Component: CashFlowWidget, byDefault: true },
+  { id: "budgetHealth", title: "Budget health", description: "How close each category is to its limit.", span: "md:col-span-12 xl:col-span-4", Component: BudgetHealthWidget, byDefault: true },
+  { id: "upcoming", title: "Upcoming", description: "Recurring income and bills due soon.", span: THIRD, Component: UpcomingWidget, byDefault: false },
+  { id: "topExpenses", title: "Top expenses", description: "Your biggest expenses this month.", span: THIRD, Component: TopExpensesWidget, byDefault: false },
+  { id: "daily", title: "Daily spending", description: "What you spent on each day of the month.", span: "md:col-span-12 xl:col-span-4", Component: DailySpendingWidget, byDefault: false },
+  { id: "budget", title: "Monthly Budget", description: "Progress against your overall monthly budget.", span: THIRD, Component: BudgetWidget, byDefault: false },
+  { id: "goals", title: "Savings Goals", description: "Progress on your savings goals.", span: THIRD, Component: GoalsWidget, byDefault: false },
+  { id: "forecast", title: "Next Month Forecast", description: "Predicted spending from recent months.", span: THIRD, Component: ForecastWidget, byDefault: false },
 ];
 export const DEFAULT_WIDGETS: WidgetId[] = WIDGETS.filter((w) => w.byDefault).map((w) => w.id);
