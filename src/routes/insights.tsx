@@ -47,7 +47,7 @@ function InsightsPage() {
   return (
     <div className="pb-10">
       <PageHeader title="AI Insights" subtitle="Patterns, warnings and ways to save" />
-      <div className="grid gap-5 xl:grid-cols-3">
+      <div className="grid gap-5 xl:grid-cols-3 [&>*]:min-w-0">
         <Stat label="Latest week vs previous" value={`${change >= 0 ? "+" : ""}${change.toFixed(0)}%`}
           icon={change >= 0 ? TrendingUp : TrendingDown} tone={change >= 0 ? "text-expense" : "text-income"} />
         <Stat label="Projected month spend" value={fmt(projected)} icon={TrendingUp}

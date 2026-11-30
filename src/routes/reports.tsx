@@ -113,7 +113,7 @@ function Page() {
           No transactions in this period yet. Add some with the + button.
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
           <Stat icon={Wallet} label="Income" value={fmt(income)} tone="text-income" />
           <Stat icon={TrendingDown} label="Expenses" value={fmt(expenses)} tone="text-expense"
             note={range === "monthly" && spendChange !== null ? `${spendChange >= 0 ? "+" : ""}${spendChange.toFixed(0)}% vs last month` : `${fmt(avgSpend)} / month avg`} />
