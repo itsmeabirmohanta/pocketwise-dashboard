@@ -42,8 +42,8 @@ export function QuickAddDialog() {
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <ToggleGroup type="single" value={type} onValueChange={(v) => { if (v) { setType(v as TxType); setCategory(""); } }} className="grid w-full grid-cols-2" variant="outline">
-            <ToggleGroupItem value="expense" className="data-[state=on]:bg-expense data-[state=on]:text-primary-foreground">Expense</ToggleGroupItem>
-            <ToggleGroupItem value="income" className="data-[state=on]:bg-income data-[state=on]:text-primary-foreground">Income</ToggleGroupItem>
+            <ToggleGroupItem value="expense" className="data-[state=on]:bg-expense data-[state=on]:text-background">Expense</ToggleGroupItem>
+            <ToggleGroupItem value="income" className="data-[state=on]:bg-income data-[state=on]:text-background">Income</ToggleGroupItem>
           </ToggleGroup>
           <div className="space-y-1.5">
             <Label htmlFor="qa-amount">Amount</Label>

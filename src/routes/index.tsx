@@ -1,9 +1,17 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { Sparkles, ArrowUpRight, ArrowDownRight, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { ChevronLeft, ChevronRight, LayoutGrid, Plus, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/AppShell";
-import { fmt, summarize, topAlert, useFinance } from "@/lib/finance-store";
+import { DEFAULT_WIDGETS, WIDGETS, type WidgetCtx, type WidgetId } from "@/components/dashboard/widgets";
+import { useWidgetLayout } from "@/components/dashboard/layout";
+import { useAuth } from "@/lib/auth";
+import { lastMonths, monthLabel, shiftMonth, useFinance } from "@/lib/finance-store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -20,70 +28,128 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
-  const { transactions, monthlyBudget, setQuickAddOpen } = useFinance();
-  const { income, expenses, balance } = summarize(transactions);
-  const used = Math.min(100, (expenses / monthlyBudget) * 100);
-  const alert = topAlert(transactions, monthlyBudget);
-  const recent = [...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  const { transactions, month: currentMonth, monthlyBudget, goals, setMonthlyBudget } = useFinance();
+  const { user } = useAuth();
+  const [month, setMonth] = useState(currentMonth);
+  const [visible, setVisible] = useWidgetLayout(user?.email ?? "guest");
+  const [expanded, setExpanded] = useState<WidgetId | null>(null);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [budgetDraft, setBudgetDraft] = useState("");
+  const [greeting, setGreeting] = useState("Welcome back");
+  useEffect(() => {
+    const h = new Date().getHours();
+    setGreeting(h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
+  }, []);
+
+  const months = useMemo(() => lastMonths(currentMonth, 12).reverse(), [currentMonth]);
+  const ctx = useMemo<WidgetCtx>(() => {
+    const prev = shiftMonth(month, -1);
+    return {
+      month,
+      txs: transactions.filter((t) => t.date.startsWith(month)),
+      prevTxs: transactions.filter((t) => t.date.startsWith(prev)),
+      allTxs: transactions,
+      monthlyBudget,
+      goals,
+      onEditBudget: () => { setBudgetDraft(String(monthlyBudget)); setBudgetOpen(true); },
+    };
+  }, [transactions, month, monthlyBudget, goals]);
+
+  const shown = WIDGETS.filter((w) => visible.includes(w.id));
+  const hidden = WIDGETS.filter((w) => !visible.includes(w.id));
+  const open = WIDGETS.find((w) => w.id === expanded);
+  const toggle = (id: WidgetId, on: boolean) => setVisible(on ? [...visible, id] : visible.filter((x) => x !== id));
+  const idx = months.indexOf(month);
 
   return (
     <div className="pb-10">
-      <PageHeader title="Good morning" subtitle="November 2026 · demo mode"
-        action={<Button onClick={() => setQuickAddOpen(true)} className="hidden md:inline-flex"><Plus className="size-4" /> Add transaction</Button>} />
-      <div className="px-5 md:px-10 grid gap-5 lg:grid-cols-3">
-        <section className="lg:col-span-2 rounded-3xl bg-primary text-primary-foreground p-7">
-          <p className="text-sm opacity-70">Current balance</p>
-          <p className="font-semibold text-5xl md:text-6xl mt-2">{fmt(balance)}</p>
-          <div className="grid grid-cols-2 gap-4 mt-8">
-            <div className="rounded-2xl bg-primary-foreground/10 p-4">
-              <p className="text-xs opacity-70 flex items-center gap-1"><ArrowUpRight className="size-3.5" /> Income</p>
-              <p className="font-semibold text-2xl mt-1">{fmt(income)}</p>
-            </div>
-            <div className="rounded-2xl bg-primary-foreground/10 p-4">
-              <p className="text-xs opacity-70 flex items-center gap-1"><ArrowDownRight className="size-3.5" /> Expenses</p>
-              <p className="font-semibold text-2xl mt-1">{fmt(expenses)}</p>
-            </div>
-          </div>
-        </section>
+      <PageHeader title={`${greeting}, ${user?.name ?? ""}`} subtitle="Here is how your money is moving" />
 
-        <section className="rounded-3xl bg-accent text-accent-foreground p-6 flex flex-col">
-          <p className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5"><Sparkles className="size-4" /> AI alert</p>
-          <h2 className="font-semibold text-2xl mt-3">{alert.title}</h2>
-          <p className="text-sm mt-2 opacity-80">{alert.body}</p>
-          <Link to="/insights" className="mt-auto pt-4 text-sm font-medium underline underline-offset-4">See all insights</Link>
-        </section>
-
-        <section className="lg:col-span-3 rounded-3xl bg-card shadow-card p-6">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2">
-            <h2 className="font-semibold text-xl">Monthly budget</h2>
-            <p className="text-sm text-muted-foreground">{fmt(expenses)} of {fmt(monthlyBudget)}</p>
+      <div className="px-5 md:px-8 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Month filter">
+            <Button variant="outline" size="icon" className="size-9" aria-label="Previous month" disabled={idx <= 0} onClick={() => setMonth(months[idx - 1] ?? month)}><ChevronLeft className="size-4" /></Button>
+            <Select value={month} onValueChange={setMonth}>
+              <SelectTrigger aria-label="Month" className="h-9 w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>{months.map((m) => <SelectItem key={m} value={m}>{monthLabel(m, { month: "long", year: "numeric" })}</SelectItem>)}</SelectContent>
+            </Select>
+            <Button variant="outline" size="icon" className="size-9" aria-label="Next month" disabled={idx === -1 || idx >= months.length - 1} onClick={() => setMonth(months[idx + 1] ?? month)}><ChevronRight className="size-4" /></Button>
           </div>
-          <Progress value={used} className="mt-4 h-3" aria-label="Budget used" />
-          <p className="text-sm text-muted-foreground mt-2">
-            {expenses <= monthlyBudget ? `${fmt(monthlyBudget - expenses)} left this month` : `${fmt(expenses - monthlyBudget)} over budget`}
-          </p>
-        </section>
-
-        <section className="lg:col-span-3 rounded-3xl bg-card shadow-card p-6">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline">
-            <h2 className="font-semibold text-xl">Recent transactions</h2>
-            <Link to="/transactions" className="text-sm text-muted-foreground hover:text-foreground">View all</Link>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setManageOpen(true)}><LayoutGrid className="size-4" /> <span className="hidden sm:inline">Manage Widgets</span><span className="sm:hidden">Manage</span></Button>
+            <Button onClick={() => setAddOpen(true)}><Plus className="size-4" /> <span className="hidden sm:inline">Add New Widget</span><span className="sm:hidden">Add</span></Button>
           </div>
-          <ul className="mt-3 divide-y">
-            {recent.map((t) => (
-              <li key={t.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="font-medium truncate">{t.description}</p>
-                  <p className="text-xs text-muted-foreground">{t.category} · {new Date(t.date + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>
-                </div>
-                <p className={`font-semibold text-lg ${t.type === "income" ? "text-income" : "text-expense"}`}>
-                  {t.type === "income" ? "+" : "−"}{fmt(t.amount)}
-                </p>
+        </div>
+
+        {shown.length === 0 ? (
+          <div className="rounded-2xl border border-dashed p-12 text-center text-muted-foreground">
+            No widgets on your dashboard. <button className="text-chart-2 underline" onClick={() => setAddOpen(true)}>Add one</button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+            {shown.map(({ id, span, Component }) => (
+              <div key={id} className={`${span} min-w-0`}><Component ctx={ctx} onExpand={() => setExpanded(id)} /></div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Dialog open={!!open} onOpenChange={(o) => !o && setExpanded(null)}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto p-3">
+          <DialogHeader className="sr-only"><DialogTitle>{open?.title}</DialogTitle><DialogDescription>Expanded view</DialogDescription></DialogHeader>
+          {open && <open.Component ctx={ctx} expanded />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={manageOpen} onOpenChange={setManageOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Manage widgets</DialogTitle><DialogDescription>Choose what appears on your dashboard.</DialogDescription></DialogHeader>
+          <ul className="divide-y">
+            {WIDGETS.map((w) => (
+              <li key={w.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0"><p className="font-medium">{w.title}</p><p className="text-xs text-muted-foreground">{w.description}</p></div>
+                <Switch checked={visible.includes(w.id)} onCheckedChange={(on) => toggle(w.id, on)} aria-label={`Show ${w.title}`} />
               </li>
             ))}
           </ul>
-        </section>
-      </div>
+          <Button variant="outline" onClick={() => { setVisible(DEFAULT_WIDGETS); toast.success("Dashboard reset to default"); }}><RotateCcw className="size-4" /> Reset to default</Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Add a widget</DialogTitle><DialogDescription>Pick a widget to put on your dashboard.</DialogDescription></DialogHeader>
+          {hidden.length === 0 ? (
+            <p className="py-6 text-center text-muted-foreground">Every available widget is already on your dashboard.</p>
+          ) : (
+            <ul className="space-y-2">
+              {hidden.map((w) => (
+                <li key={w.id} className="flex items-center justify-between gap-3 rounded-xl bg-secondary p-3">
+                  <div className="min-w-0"><p className="font-medium">{w.title}</p><p className="text-xs text-muted-foreground">{w.description}</p></div>
+                  <Button size="sm" onClick={() => { toggle(w.id, true); toast.success(`${w.title} added`); if (hidden.length === 1) setAddOpen(false); }}>Add</Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={budgetOpen} onOpenChange={setBudgetOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Monthly budget</DialogTitle><DialogDescription>The most you plan to spend in total each month.</DialogDescription></DialogHeader>
+          <form className="space-y-4" onSubmit={(e) => {
+            e.preventDefault();
+            const n = Number(budgetDraft);
+            if (!n || n <= 0) { toast.error("Enter a budget above zero"); return; }
+            setMonthlyBudget(n); setBudgetOpen(false); toast.success("Budget updated");
+          }}>
+            <Input aria-label="Monthly budget" type="number" min="1" step="1" value={budgetDraft} onChange={(e) => setBudgetDraft(e.target.value)} />
+            <Button type="submit" className="w-full">Save budget</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

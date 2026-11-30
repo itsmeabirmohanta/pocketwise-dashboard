@@ -27,7 +27,7 @@ export const Route = createFileRoute("/budgets")({
 const barTone: Record<BudgetStatus, string> = { ok: "bg-income", warning: "bg-chart-5", over: "bg-expense" };
 
 function BudgetsPage() {
-  const { transactions, categoryBudgets, setCategoryBudget } = useFinance();
+  const { monthTransactions: transactions, categoryBudgets, setCategoryBudget } = useFinance();
   const [editing, setEditing] = useState<{ category: string; isNew: boolean } | null>(null);
   const spentBy = Object.fromEntries(categoryTotals(transactions).map((c) => [c.category, c.total]));
   const rows = Object.entries(categoryBudgets).map(([category, limit]) => {
@@ -43,8 +43,8 @@ function BudgetsPage() {
     <div className="pb-10">
       <PageHeader title="Budgets" subtitle={`${fmt(totalSpent)} of ${fmt(totalLimit)} across ${rows.length} categories`}
         action={unbudgeted.length > 0 && <Button onClick={() => setEditing({ category: unbudgeted[0] ?? "", isNew: true })}><Plus className="size-4" /> Add budget</Button>} />
-      <div className="px-5 md:px-10 space-y-5">
-        <section className="rounded-3xl bg-card shadow-card p-6">
+      <div className="px-5 md:px-8 space-y-5">
+        <section className="rounded-2xl bg-card shadow-card p-6">
           <h2 className="font-semibold text-xl flex items-center gap-2">
             {alerts.length ? <AlertTriangle className="size-5 text-expense" /> : <CircleCheck className="size-5 text-income" />} Budget alerts
           </h2>
@@ -66,7 +66,7 @@ function BudgetsPage() {
           {rows.map((r) => {
             const pct = Math.min(100, (r.spent / r.limit) * 100);
             return (
-              <article key={r.category} className="rounded-3xl bg-card shadow-card p-5">
+              <article key={r.category} className="rounded-2xl bg-card shadow-card p-5">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                   <h3 className="font-semibold text-xl truncate">{r.category}</h3>
                   <div className="flex shrink-0">

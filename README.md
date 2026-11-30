@@ -1,29 +1,16 @@
-# Pocketwise Dashboard
+# Pocketwise Dashboard (Ledgerly)
 
-Start building the AI Expense Manager app with the Dashboard and global quick-add flow first, based on the attached problem statement.
+AI expense manager: dashboard, global quick-add, transactions, category budgets, AI insights and reports.
 
-Structure:
-- Dashboard: High-level financial snapshot (balance, income, expenses), budget progress bar, recent transactions, and top AI alert card.
-- Global quick-add modal: Fast logging for income or expense with category selection, amount, date, and description.
-- Core navigation shell for Dashboard, Transactions, Budgets, AI Insights Hub, and Reports.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/06173a4e-c0ad-494a-80e5-1d90c1bff1fb).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## Stack
+TanStack Start + React 19, Tailwind v4, shadcn/ui, Recharts, Vitest.
 
 ## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+npm install
 npm run dev
+npm test
 ```
+
+## AI suggestions
+`src/lib/insights.functions.ts` calls the Anthropic Messages API server-side. Set `ANTHROPIC_API_KEY` in a local `.env` (never commit it). Without it, the Insights page shows a friendly "unavailable" message and the rest of the app works.

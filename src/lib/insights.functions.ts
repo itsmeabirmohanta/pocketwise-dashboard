@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { GatewayError, generateResponse } from "@lovable.dev/ai-gateway";
 
 const TxSchema = z.object({
   type: z.enum(["income", "expense"]),
@@ -13,52 +12,34 @@ const TxSchema = z.object({
 export type AiTip = { title: string; detail: string; estimatedMonthlySaving: number };
 
 export const getAiInsights = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ transactions: z.array(TxSchema).max(500), monthlyBudget: z.number() }).parse(d))
+  .inputValidator((d) => z.object({ transactions: z.array(TxSchema).max(500), monthlyBudget: z.number(), currency: z.string().length(3).default("USD") }).parse(d))
   .handler(async ({ data }): Promise<{ tips: AiTip[]; error?: string }> => {
     try {
-      const res = await generateResponse({
-        model: "openai/gpt-6-astra",
-        instructions:
-          "You are a friendly personal finance coach for students and young earners. Give 3-4 specific, actionable saving suggestions based only on the transactions provided. Reference real amounts and categories. Amounts are USD.",
-        input: JSON.stringify(data),
-        text: {
-          format: {
-            type: "json_schema",
-            name: "insights",
-            strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              required: ["tips"],
-              properties: {
-                tips: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    additionalProperties: false,
-                    required: ["title", "detail", "estimatedMonthlySaving"],
-                    properties: {
-                      title: { type: "string" },
-                      detail: { type: "string" },
-                      estimatedMonthlySaving: { type: "number" },
-                    },
-                  },
-                },
-              },
-            },
-          },
+      const apiKey = process.env["ANTHROPIC_API_KEY"];
+      if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
         },
+        body: JSON.stringify({
+          model: "claude-haiku-5-5",
+          max_tokens: 1024,
+          system:
+            "You are a friendly personal finance coach for students and young earners. Give 3-4 specific, actionable saving suggestions based only on the transactions provided. Reference real amounts and categories. Amounts are in the currency given by the `currency` field. Respond with ONLY JSON of the form {\"tips\":[{\"title\":string,\"detail\":string,\"estimatedMonthlySaving\":number}]} and no other text.",
+          messages: [{ role: "user", content: JSON.stringify(data) }],
+        }),
       });
-      let text = "";
-      for (const item of res.output ?? []) {
-        if (item.type === "message") {
-          for (const c of item.content) if (c.type === "output_text") text += c.text;
-        }
-      }
-      const parsed = JSON.parse(text) as { tips: AiTip[] };
+      if (!res.ok) throw new Error(`Anthropic API ${res.status}`);
+      const body = (await res.json()) as { content?: { type: string; text?: string }[] };
+      const text = (body.content ?? []).map((c) => (c.type === "text" ? c.text : "")).join("");
+      const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+      const parsed = JSON.parse(json) as { tips: AiTip[] };
       return { tips: parsed.tips };
     } catch (e) {
-      console.error("AI insights failed", e instanceof GatewayError ? { code: e.code, ids: e.ids } : e);
+      console.error("AI insights failed", e);
       return { tips: [], error: "AI suggestions are unavailable right now. Please try again in a moment." };
     }
   });

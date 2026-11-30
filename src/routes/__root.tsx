@@ -2,19 +2,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
+  Navigate,
   createRootRouteWithContext,
+  useLocation,
   useRouter,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { FinanceProvider } from "@/lib/finance-store";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
   return (
@@ -41,9 +43,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -86,16 +85,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Ledgerly — AI Expense Manager" },
       { name: "description", content: "Track your money, understand your spending, improve your savings with AI." },
-      { name: "author", content: "Lovable" },
       { property: "og:title", content: "Ledgerly — AI Expense Manager" },
       { property: "og:description", content: "Track your money, understand your spending, improve your savings with AI." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sora:wght@500;600;700&display=swap" },
       {
         rel: "stylesheet",
         href: appCss,
@@ -123,18 +120,42 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Sends signed-out visitors to /welcome and signed-in users past it. */
+function Gate() {
+  const { status, user } = useAuth();
+  const { pathname } = useLocation();
+  const onWelcome = pathname === "/welcome";
+
+  if (status === "loading") {
+    return (
+      <div className="grid min-h-screen place-items-center" role="status" aria-busy="true" aria-label="Loading">
+        <span className="grid size-12 animate-pulse place-items-center rounded-xl bg-gradient-to-br from-chart-1 to-purple text-lg font-bold text-white">L</span>
+      </div>
+    );
+  }
+  if (status === "signedOut") {
+    return onWelcome ? <Outlet /> : <Navigate to="/welcome" replace />;
+  }
+  if (onWelcome) return <Navigate to="/" replace />;
+  return (
+    <FinanceProvider key={user?.email} userKey={user?.email ?? "guest"}>
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    </FinanceProvider>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <FinanceProvider>
-        <AppShell>
-          <Outlet />
-        </AppShell>
+      <AuthProvider>
+        <Gate />
         <Toaster />
-      </FinanceProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

@@ -59,7 +59,7 @@ function TransactionsPage() {
     <div className="pb-10">
       <PageHeader title="Transactions" subtitle={`${list.length} shown · ${fmt(totals.income)} in · ${fmt(totals.expenses)} out`}
         action={<Button onClick={() => setQuickAddOpen(true)} className="hidden md:inline-flex"><Plus className="size-4" /> Add</Button>} />
-      <div className="px-5 md:px-10 space-y-4">
+      <div className="px-5 md:px-8 space-y-4">
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px_180px]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -83,7 +83,7 @@ function TransactionsPage() {
           </Select>
         </div>
 
-        <div className="rounded-3xl bg-card shadow-card">
+        <div className="rounded-2xl bg-card shadow-card">
           {list.length === 0 ? (
             <div className="p-10 text-center text-muted-foreground">
               No transactions match.{" "}
