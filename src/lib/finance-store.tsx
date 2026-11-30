@@ -110,3 +110,51 @@ export function filterTransactions(txs: Transaction[], f: TxFilters) {
     .filter((t) => !q || t.description.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
+
+export function categoryTotals(txs: Transaction[]) {
+  const m: Record<string, number> = {};
+  for (const t of txs) if (t.type === "expense") m[t.category] = (m[t.category] ?? 0) + t.amount;
+  return Object.entries(m).map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total);
+}
+
+/** Weekly expense totals by week-of-month (1-5). */
+export function weeklyExpenses(txs: Transaction[]) {
+  const weeks = [0, 0, 0, 0, 0];
+  for (const t of txs) {
+    if (t.type !== "expense") continue;
+    const day = Number(t.date.slice(8, 10));
+    const i = Math.min(4, Math.floor((day - 1) / 7));
+    weeks[i] = (weeks[i] ?? 0) + t.amount;
+  }
+  return weeks.map((total, i) => ({ week: `Week ${i + 1}`, total: Math.round(total * 100) / 100 }));
+}
+
+export type Anomaly = { id: string; severity: "high" | "medium"; title: string; detail: string };
+
+/** Flags: a single expense > 2x the category average (with 2+ others), repeat small spends (3+ same description), budget past 80%. */
+export function detectAnomalies(txs: Transaction[], budget: number): Anomaly[] {
+  const out: Anomaly[] = [];
+  const exp = txs.filter((t) => t.type === "expense");
+  const byCat: Record<string, Transaction[]> = {};
+  for (const t of exp) (byCat[t.category] ??= []).push(t);
+  for (const [cat, list] of Object.entries(byCat)) {
+    if (list.length < 3) continue;
+    for (const t of list) {
+      const others = list.filter((x) => x.id !== t.id);
+      const avg = others.reduce((s, x) => s + x.amount, 0) / others.length;
+      if (t.amount > avg * 2) out.push({ id: `big-${t.id}`, severity: "high", title: `Unusually large ${cat} expense`, detail: `${t.description} (${fmt(t.amount)}) is over twice your usual ${cat} spend of ${fmt(avg)}.` });
+    }
+  }
+  const byDesc: Record<string, Transaction[]> = {};
+  for (const t of exp) (byDesc[t.description.toLowerCase()] ??= []).push(t);
+  for (const list of Object.values(byDesc)) {
+    const first = list[0];
+    if (list.length >= 3 && first) {
+      const total = list.reduce((s, x) => s + x.amount, 0);
+      out.push({ id: `rep-${first.description}`, severity: "medium", title: `Frequent: ${first.description}`, detail: `${list.length} times this month, totalling ${fmt(total)}.` });
+    }
+  }
+  const spent = exp.reduce((s, t) => s + t.amount, 0);
+  if (spent > budget * 0.8) out.push({ id: "budget", severity: spent > budget ? "high" : "medium", title: spent > budget ? "Over budget" : "Budget nearly used", detail: `${fmt(spent)} of ${fmt(budget)} spent (${Math.round((spent / budget) * 100)}%).` });
+  return out;
+}
