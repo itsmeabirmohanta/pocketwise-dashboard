@@ -32,3 +32,4 @@ use the editor.
 ## Project rules
 - Finance data lives in a React context (src/lib/finance-store.tsx) seeded with demo data; why: demo mode with no sign-in for now, swap for Cloud tables when accounts arrive.
 - Quick-add dialog is mounted once in AppShell and opened via store `setQuickAddOpen`; why: one global entry point from any page.
+- Transactions filters (q, type, category) live in URL search params, all optional; why: shareable/back-button friendly and plain links need no search.

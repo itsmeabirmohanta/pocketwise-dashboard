@@ -30,6 +30,8 @@ type Store = {
   transactions: Transaction[];
   monthlyBudget: number;
   addTransaction: (t: Omit<Transaction, "id">) => void;
+  updateTransaction: (t: Transaction) => void;
+  deleteTransaction: (id: string) => void;
   quickAddOpen: boolean;
   setQuickAddOpen: (o: boolean) => void;
 };
@@ -45,6 +47,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       monthlyBudget: 2000,
       addTransaction: (t) =>
         setTransactions((prev) => [{ ...t, id: `t${Date.now()}` }, ...prev]),
+      updateTransaction: (t) => setTransactions((prev) => prev.map((x) => (x.id === t.id ? t : x))),
+      deleteTransaction: (id) => setTransactions((prev) => prev.filter((x) => x.id !== id)),
       quickAddOpen,
       setQuickAddOpen,
     }),
@@ -95,3 +99,14 @@ export function topAlert(txs: Transaction[], budget: number) {
 
 export const fmt = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+
+export type TxFilters = { q: string; type: "all" | TxType; category: string };
+
+export function filterTransactions(txs: Transaction[], f: TxFilters) {
+  const q = f.q.trim().toLowerCase();
+  return txs
+    .filter((t) => f.type === "all" || t.type === f.type)
+    .filter((t) => f.category === "all" || t.category === f.category)
+    .filter((t) => !q || t.description.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
