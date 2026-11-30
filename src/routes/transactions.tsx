@@ -83,7 +83,7 @@ function TransactionsPage() {
           </Select>
         </div>
 
-        <div className="rounded-2xl border bg-card">
+        <div className="rounded-3xl bg-card shadow-card">
           {list.length === 0 ? (
             <div className="p-10 text-center text-muted-foreground">
               No transactions match.{" "}
@@ -97,7 +97,7 @@ function TransactionsPage() {
                     <p className="font-medium truncate">{t.description}</p>
                     <p className="text-xs text-muted-foreground">{t.category} · {formatDate(t.date)}</p>
                   </button>
-                  <p className={`font-display text-lg ${t.type === "income" ? "text-income" : "text-expense"}`}>
+                  <p className={`font-semibold text-lg ${t.type === "income" ? "text-income" : "text-expense"}`}>
                     {t.type === "income" ? "+" : "−"}{fmt(t.amount)}
                   </p>
                   <div className="flex shrink-0">
@@ -168,7 +168,7 @@ function EditForm({ tx, onClose, onDelete }: { tx: Transaction; onClose: () => v
   return (
     <>
       <SheetHeader>
-        <SheetTitle className="font-display text-2xl">Transaction details</SheetTitle>
+        <SheetTitle className="font-semibold text-2xl">Transaction details</SheetTitle>
         <SheetDescription>Added for {formatDate(tx.date)}</SheetDescription>
       </SheetHeader>
       <form onSubmit={save} className="space-y-4 px-4 pb-6">
@@ -181,7 +181,7 @@ function EditForm({ tx, onClose, onDelete }: { tx: Transaction; onClose: () => v
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ed-amount">Amount</Label>
-          <Input id="ed-amount" type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-display text-xl h-11" />
+          <Input id="ed-amount" type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-semibold text-xl h-11" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ed-category">Category</Label>

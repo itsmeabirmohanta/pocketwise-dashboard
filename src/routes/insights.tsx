@@ -54,8 +54,8 @@ function InsightsPage() {
         <Stat label="Top category" value={cats[0]?.category ?? "—"} icon={Sparkles} tone="text-foreground"
           note={cats[0] ? `${fmt(cats[0].total)} · ${Math.round((cats[0].total / totalSpent) * 100)}% of spending` : ""} />
 
-        <section className="lg:col-span-2 rounded-2xl border bg-card p-6">
-          <h2 className="font-display text-xl">Spending trend</h2>
+        <section className="lg:col-span-2 rounded-3xl bg-card shadow-card p-6">
+          <h2 className="font-semibold text-xl">Spending trend</h2>
           <p className="text-sm text-muted-foreground">Expenses by week this month</p>
           <ChartContainer config={chartConfig} className="mt-4 h-64 w-full">
             <BarChart data={weeks}>
@@ -68,8 +68,8 @@ function InsightsPage() {
           </ChartContainer>
         </section>
 
-        <section className="rounded-2xl border bg-card p-6">
-          <h2 className="font-display text-xl">By category</h2>
+        <section className="rounded-3xl bg-card shadow-card p-6">
+          <h2 className="font-semibold text-xl">By category</h2>
           <ul className="mt-4 space-y-3">
             {cats.map((c) => (
               <li key={c.category}>
@@ -80,8 +80,8 @@ function InsightsPage() {
           </ul>
         </section>
 
-        <section className="lg:col-span-3 rounded-2xl border bg-card p-6">
-          <h2 className="font-display text-xl flex items-center gap-2"><AlertTriangle className="size-5 text-expense" /> Unusual activity</h2>
+        <section className="lg:col-span-3 rounded-3xl bg-card shadow-card p-6">
+          <h2 className="font-semibold text-xl flex items-center gap-2"><AlertTriangle className="size-5 text-expense" /> Unusual activity</h2>
           {anomalies.length === 0 ? <p className="text-muted-foreground mt-3">Nothing unusual this month.</p> : (
             <ul className="mt-4 grid gap-3 md:grid-cols-2">
               {anomalies.map((a) => (
@@ -94,10 +94,10 @@ function InsightsPage() {
           )}
         </section>
 
-        <section className="lg:col-span-3 rounded-2xl bg-accent text-accent-foreground p-6">
+        <section className="lg:col-span-3 rounded-3xl bg-accent text-accent-foreground p-6">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
             <div className="min-w-0">
-              <h2 className="font-display text-2xl flex items-center gap-2"><Sparkles className="size-5" /> Actionable suggestions</h2>
+              <h2 className="font-semibold text-2xl flex items-center gap-2"><Sparkles className="size-5" /> Actionable suggestions</h2>
               <p className="text-sm opacity-80">AI reads your transactions and suggests concrete ways to save.</p>
             </div>
             <Button onClick={() => ai.mutate()} disabled={ai.isPending}>
@@ -125,9 +125,9 @@ function InsightsPage() {
 
 function Stat({ label, value, icon: Icon, tone, note }: { label: string; value: string; icon: typeof TrendingUp; tone: string; note?: string }) {
   return (
-    <div className="rounded-2xl border bg-card p-6">
+    <div className="rounded-3xl bg-card shadow-card p-6">
       <p className="text-sm text-muted-foreground flex items-center gap-1.5"><Icon className={`size-4 ${tone}`} />{label}</p>
-      <p className={`font-display text-3xl mt-2 ${tone}`}>{value}</p>
+      <p className={`font-semibold text-3xl mt-2 ${tone}`}>{value}</p>
       {note && <p className="text-xs text-muted-foreground mt-1">{note}</p>}
     </div>
   );

@@ -44,8 +44,8 @@ function BudgetsPage() {
       <PageHeader title="Budgets" subtitle={`${fmt(totalSpent)} of ${fmt(totalLimit)} across ${rows.length} categories`}
         action={unbudgeted.length > 0 && <Button onClick={() => setEditing({ category: unbudgeted[0] ?? "", isNew: true })}><Plus className="size-4" /> Add budget</Button>} />
       <div className="px-5 md:px-10 space-y-5">
-        <section className="rounded-2xl border bg-card p-6">
-          <h2 className="font-display text-xl flex items-center gap-2">
+        <section className="rounded-3xl bg-card shadow-card p-6">
+          <h2 className="font-semibold text-xl flex items-center gap-2">
             {alerts.length ? <AlertTriangle className="size-5 text-expense" /> : <CircleCheck className="size-5 text-income" />} Budget alerts
           </h2>
           {alerts.length === 0 ? <p className="text-muted-foreground mt-2">Every category is comfortably within its limit.</p> : (
@@ -66,15 +66,15 @@ function BudgetsPage() {
           {rows.map((r) => {
             const pct = Math.min(100, (r.spent / r.limit) * 100);
             return (
-              <article key={r.category} className="rounded-2xl border bg-card p-5">
+              <article key={r.category} className="rounded-3xl bg-card shadow-card p-5">
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                  <h3 className="font-display text-xl truncate">{r.category}</h3>
+                  <h3 className="font-semibold text-xl truncate">{r.category}</h3>
                   <div className="flex shrink-0">
                     <Button variant="ghost" size="icon" aria-label={`Edit ${r.category} budget`} onClick={() => setEditing({ category: r.category, isNew: false })}><Pencil className="size-4" /></Button>
                     <Button variant="ghost" size="icon" aria-label={`Remove ${r.category} budget`} onClick={() => { setCategoryBudget(r.category, null); toast.success(`${r.category} budget removed`); }}><Trash2 className="size-4" /></Button>
                   </div>
                 </div>
-                <p className="mt-2"><span className="font-display text-2xl">{fmt(r.spent)}</span> <span className="text-sm text-muted-foreground">of {fmt(r.limit)}</span></p>
+                <p className="mt-2"><span className="font-semibold text-2xl">{fmt(r.spent)}</span> <span className="text-sm text-muted-foreground">of {fmt(r.limit)}</span></p>
                 <div className="mt-3 h-2.5 rounded-full bg-muted" role="progressbar" aria-label={`${r.category} budget used`} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
                   <div className={`h-2.5 rounded-full ${barTone[r.status]}`} style={{ width: `${pct}%` }} />
                 </div>
@@ -107,7 +107,7 @@ function BudgetDialog({ initial, options, onClose }: { initial: { category: stri
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">{initial.isNew ? "Add budget" : `Edit ${category} budget`}</DialogTitle>
+          <DialogTitle className="font-semibold text-2xl">{initial.isNew ? "Add budget" : `Edit ${category} budget`}</DialogTitle>
           <DialogDescription>Monthly spending limit for this category.</DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="space-y-4">
@@ -122,7 +122,7 @@ function BudgetDialog({ initial, options, onClose }: { initial: { category: stri
           )}
           <div className="space-y-1.5">
             <Label htmlFor="b-limit">Monthly limit</Label>
-            <Input id="b-limit" type="number" step="1" min="0" value={limit} onChange={(e) => setLimit(e.target.value)} className="font-display text-xl h-11" autoFocus />
+            <Input id="b-limit" type="number" step="1" min="0" value={limit} onChange={(e) => setLimit(e.target.value)} className="font-semibold text-xl h-11" autoFocus />
           </div>
           <Button type="submit" className="w-full">Save budget</Button>
         </form>

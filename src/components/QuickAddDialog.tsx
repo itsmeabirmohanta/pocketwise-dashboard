@@ -37,7 +37,7 @@ export function QuickAddDialog() {
     <Dialog open={quickAddOpen} onOpenChange={setQuickAddOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Quick add</DialogTitle>
+          <DialogTitle className="font-semibold text-2xl">Quick add</DialogTitle>
           <DialogDescription>Log money in or out in seconds.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -47,7 +47,7 @@ export function QuickAddDialog() {
           </ToggleGroup>
           <div className="space-y-1.5">
             <Label htmlFor="qa-amount">Amount</Label>
-            <Input id="qa-amount" inputMode="decimal" type="number" step="0.01" min="0" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-display text-2xl h-12" autoFocus />
+            <Input id="qa-amount" inputMode="decimal" type="number" step="0.01" min="0" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-semibold text-2xl h-12" autoFocus />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
