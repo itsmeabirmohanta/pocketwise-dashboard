@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Finance data lives in a React context (src/lib/finance-store.tsx) seeded with demo data; why: demo mode with no sign-in for now, swap for Cloud tables when accounts arrive.
+- Quick-add dialog is mounted once in AppShell and opened via store `setQuickAddOpen`; why: one global entry point from any page.
