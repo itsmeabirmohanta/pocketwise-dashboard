@@ -29,6 +29,8 @@ const seed: Transaction[] = [
 type Store = {
   transactions: Transaction[];
   monthlyBudget: number;
+  categoryBudgets: Record<string, number>;
+  setCategoryBudget: (category: string, limit: number | null) => void;
   addTransaction: (t: Omit<Transaction, "id">) => void;
   updateTransaction: (t: Transaction) => void;
   deleteTransaction: (id: string) => void;
@@ -41,10 +43,21 @@ const Ctx = createContext<Store | null>(null);
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>(seed);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [categoryBudgets, setCategoryBudgets] = useState<Record<string, number>>({
+    Food: 150, Shopping: 200, Bills: 1000, Education: 150, Travel: 100, Entertainment: 80,
+  });
   const value = useMemo<Store>(
     () => ({
       transactions,
       monthlyBudget: 2000,
+      categoryBudgets,
+      setCategoryBudget: (category, limit) =>
+        setCategoryBudgets((prev) => {
+          const next = { ...prev };
+          if (limit === null) delete next[category];
+          else next[category] = limit;
+          return next;
+        }),
       addTransaction: (t) =>
         setTransactions((prev) => [{ ...t, id: `t${Date.now()}` }, ...prev]),
       updateTransaction: (t) => setTransactions((prev) => prev.map((x) => (x.id === t.id ? t : x))),
@@ -52,7 +65,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       quickAddOpen,
       setQuickAddOpen,
     }),
-    [transactions, quickAddOpen],
+    [transactions, quickAddOpen, categoryBudgets],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -157,4 +170,12 @@ export function detectAnomalies(txs: Transaction[], budget: number): Anomaly[] {
   const spent = exp.reduce((s, t) => s + t.amount, 0);
   if (spent > budget * 0.8) out.push({ id: "budget", severity: spent > budget ? "high" : "medium", title: spent > budget ? "Over budget" : "Budget nearly used", detail: `${fmt(spent)} of ${fmt(budget)} spent (${Math.round((spent / budget) * 100)}%).` });
   return out;
+}
+
+export type BudgetStatus = "ok" | "warning" | "over";
+/** warning at 80% or more of the limit, over when spent exceeds the limit. */
+export function budgetStatus(spent: number, limit: number): BudgetStatus {
+  if (spent > limit) return "over";
+  if (spent >= limit * 0.8) return "warning";
+  return "ok";
 }
